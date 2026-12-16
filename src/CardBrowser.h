@@ -9,6 +9,7 @@ class Database;
 class QComboBox;
 class QLabel;
 class QLineEdit;
+class QPushButton;
 class QSortFilterProxyModel;
 class QStackedWidget;
 class QTableView;
@@ -30,11 +31,14 @@ public:
 
 signals:
     void filterChanged(const CardFilter &filter);
+    // Emitted after this browser adds, edits or removes cards.
+    void cardsChanged();
 
 private:
     void reloadDecks();
     void reloadCards();
     void updateTitle();
+    void openAddCard();
 
     Database &m_db;
     CardFilter m_filter;
@@ -46,6 +50,7 @@ private:
     QTableView *m_table = nullptr;
     QLabel *m_emptyLabel = nullptr;
     QLabel *m_countLabel = nullptr;
+    QPushButton *m_addButton = nullptr;
     CardTableModel *m_model = nullptr;
     QSortFilterProxyModel *m_proxy = nullptr;
 };

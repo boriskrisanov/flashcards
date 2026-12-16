@@ -35,6 +35,11 @@ namespace Cards {
 bool list(const QSqlDatabase &db, const CardFilter &filter, QList<CardRow> &out,
           QString *error = nullptr);
 
+// Adds a new card to a deck and returns its id. The card starts in the
+// "new" state with no scheduling data.
+std::optional<qint64> create(const QSqlDatabase &db, qint64 deckId, const QString &front,
+                             const QString &back, qint64 nowMs, QString *error = nullptr);
+
 // Escapes `text` for use inside a LIKE pattern with ESCAPE '\'.
 QString escapeLike(const QString &text);
 

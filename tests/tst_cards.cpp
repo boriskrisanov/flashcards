@@ -85,6 +85,35 @@ private slots:
         QVERIFY(!cards[0].due.has_value());
     }
 
+    void createsCard() {
+        Database db;
+        QVERIFY(db.open(QStringLiteral(":memory:")));
+        const qint64 deck = *Decks::create(db.connection(), QStringLiteral("D"), 0);
+        const auto id = Cards::create(db.connection(), deck, QStringLiteral("front\nline 2"),
+                                      QStringLiteral("back"), 1234);
+        QVERIFY(id);
+
+        QList<CardRow> cards;
+        QVERIFY(Cards::list(db.connection(), {.deckId = deck}, cards));
+        QCOMPARE(cards.size(), 1);
+        QCOMPARE(cards[0].id, *id);
+        QCOMPARE(cards[0].front, QStringLiteral("front\nline 2"));
+        QCOMPARE(cards[0].back, QStringLiteral("back"));
+        QCOMPARE(cards[0].state, 0);
+        QVERIFY(!cards[0].due);
+        QCOMPARE(cards[0].createdAt, 1234);
+        QCOMPARE(cards[0].modifiedAt, 1234);
+    }
+
+    void rejectsCardForMissingDeck() {
+        Database db;
+        QVERIFY(db.open(QStringLiteral(":memory:")));
+        QString error;
+        QVERIFY(!Cards::create(db.connection(), 999, QStringLiteral("f"), QStringLiteral("b"), 0,
+                               &error));
+        QVERIFY(!error.isEmpty());
+    }
+
     void modelShowsCards() {
         QList<CardRow> cards;
         QVERIFY(Cards::list(m_db.connection(), {}, cards));

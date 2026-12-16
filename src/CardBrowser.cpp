@@ -1,5 +1,6 @@
 #include "CardBrowser.h"
 
+#include "AddCardDialog.h"
 #include "CardTableModel.h"
 #include "Database.h"
 #include "Decks.h"
@@ -10,6 +11,7 @@
 #include <QHeaderView>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPushButton>
 #include <QSortFilterProxyModel>
 #include <QStackedWidget>
 #include <QTableView>
@@ -28,10 +30,16 @@ CardBrowser::CardBrowser(Database &db, QWidget *parent) : QWidget(parent), m_db(
 
     m_countLabel = new QLabel(this);
 
+    m_addButton = new QPushButton(tr("Add Card"), this);
+    m_addButton->setToolTip(tr("Add a card (Ctrl+N)"));
+    m_addButton->setShortcut(QKeySequence::New);
+    connect(m_addButton, &QPushButton::clicked, this, &CardBrowser::openAddCard);
+
     auto *toolbar = new QHBoxLayout;
     toolbar->addWidget(m_deckCombo);
     toolbar->addWidget(m_search, 1);
     toolbar->addWidget(m_countLabel);
+    toolbar->addWidget(m_addButton);
 
     // Table.
     m_model = new CardTableModel(this);
@@ -157,4 +165,15 @@ void CardBrowser::reloadCards() {
 void CardBrowser::updateTitle() {
     const QString scope = m_filter.deckId ? m_deckCombo->currentText() : tr("All decks");
     setWindowTitle(tr("Cards: %1").arg(scope));
+}
+
+void CardBrowser::openAddCard() {
+    // Non-modal, so the list stays usable and shows each card as it is added.
+    auto *dialog = new AddCardDialog(m_db, m_filter.deckId, this);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    connect(dialog, &AddCardDialog::cardAdded, this, [this] {
+        reloadCards();
+        emit cardsChanged();
+    });
+    dialog->show();
 }

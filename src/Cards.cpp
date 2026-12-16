@@ -19,6 +19,30 @@ QString escapeLike(const QString &text) {
     return escaped;
 }
 
+std::optional<qint64> create(const QSqlDatabase &db, qint64 deckId, const QString &front,
+                             const QString &back, qint64 nowMs, QString *error) {
+    QSqlQuery query(db);
+    auto fail = [&] {
+        if (error)
+            *error = query.lastError().text();
+        return std::nullopt;
+    };
+    // Separate placeholders for the two timestamps: reusing one name is not
+    // reliably supported by every Qt SQL driver.
+    if (!query.prepare(QStringLiteral(
+            "INSERT INTO cards (deck_id, front, back, created_at, modified_at) "
+            "VALUES (:deck, :front, :back, :created, :modified)")))
+        return fail();
+    query.bindValue(QStringLiteral(":deck"), deckId);
+    query.bindValue(QStringLiteral(":front"), front);
+    query.bindValue(QStringLiteral(":back"), back);
+    query.bindValue(QStringLiteral(":created"), nowMs);
+    query.bindValue(QStringLiteral(":modified"), nowMs);
+    if (!query.exec())
+        return fail();
+    return query.lastInsertId().toLongLong();
+}
+
 bool list(const QSqlDatabase &db, const CardFilter &filter, QList<CardRow> &out, QString *error) {
     // The WHERE clause is assembled from fixed fragments only; every value
     // that comes from the user is bound.

@@ -28,6 +28,8 @@ qt_add_executable(flashcards
     src/MainWindow.h
     src/CardBrowser.cpp
     src/CardBrowser.h
+    src/AddCardDialog.cpp
+    src/AddCardDialog.h
 )
 target_link_libraries(flashcards PRIVATE flashcards_core Qt6::Widgets)
 

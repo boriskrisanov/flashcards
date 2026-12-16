@@ -51,6 +51,7 @@ void MainWindow::showCards(qint64 deckId) {
         m_cardBrowser = new CardBrowser(m_db, this);
         m_cardBrowser->setWindowFlag(Qt::Window);
         m_cardBrowser->resize(800, 500);
+        connect(m_cardBrowser, &CardBrowser::cardsChanged, this, &MainWindow::refreshDecks);
     } else {
         m_cardBrowser->reload(); // decks may have been added or renamed
     }
@@ -68,6 +69,9 @@ void MainWindow::refreshDecks() {
         return;
     }
 
+    const QTreeWidgetItem *current = m_deckList->currentItem();
+    const QVariant selectedId = current ? current->data(NameColumn, Qt::UserRole) : QVariant();
+
     m_deckList->clear();
     for (const DeckSummary &deck : decks) {
         auto *item = new QTreeWidgetItem(m_deckList);
@@ -80,8 +84,14 @@ void MainWindow::refreshDecks() {
             item->setTextAlignment(column, Qt::AlignRight | Qt::AlignVCenter);
         m_deckList->setItemWidget(item, ActionsColumn, createDeckActions(deck.id));
     }
-    if (m_deckList->topLevelItemCount() > 0)
-        m_deckList->setCurrentItem(m_deckList->topLevelItem(0));
+    QTreeWidgetItem *select = m_deckList->topLevelItem(0);
+    for (int i = 0; i < m_deckList->topLevelItemCount(); ++i) {
+        QTreeWidgetItem *item = m_deckList->topLevelItem(i);
+        if (selectedId.isValid() && item->data(NameColumn, Qt::UserRole) == selectedId)
+            select = item;
+    }
+    if (select)
+        m_deckList->setCurrentItem(select);
 
     statusBar()->showMessage(decks.size() == 1 ? tr("1 deck") : tr("%1 decks").arg(decks.size()));
 }
