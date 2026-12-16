@@ -40,6 +40,11 @@ bool list(const QSqlDatabase &db, const CardFilter &filter, QList<CardRow> &out,
 std::optional<qint64> create(const QSqlDatabase &db, qint64 deckId, const QString &front,
                              const QString &back, qint64 nowMs, QString *error = nullptr);
 
+// Replaces a card's front and back, leaving its deck and scheduling alone.
+// Returns false on failure, including when no card has this id.
+bool update(const QSqlDatabase &db, qint64 cardId, const QString &front, const QString &back,
+            qint64 nowMs, QString *error = nullptr);
+
 // Escapes `text` for use inside a LIKE pattern with ESCAPE '\'.
 QString escapeLike(const QString &text);
 

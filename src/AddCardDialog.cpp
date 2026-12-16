@@ -28,7 +28,20 @@ QPlainTextEdit *makeField(QWidget *parent) {
 AddCardDialog::AddCardDialog(Database &db, std::optional<qint64> deckId, QWidget *parent)
     : QDialog(parent), m_db(db) {
     setWindowTitle(tr("Add Card"));
+    setUpUi(deckId);
+}
 
+AddCardDialog::AddCardDialog(Database &db, const CardRow &card, QWidget *parent)
+    : QDialog(parent), m_db(db), m_cardId(card.id) {
+    setWindowTitle(tr("Edit Card"));
+    setUpUi(card.deckId);
+    m_deckCombo->setEnabled(false);
+    m_front->setPlainText(card.front);
+    m_back->setPlainText(card.back);
+    m_front->moveCursor(QTextCursor::End);
+}
+
+void AddCardDialog::setUpUi(std::optional<qint64> deckId) {
     m_deckCombo = new QComboBox(this);
     QList<DeckSummary> decks;
     if (Decks::list(m_db.connection(), QDateTime::currentMSecsSinceEpoch(), decks)) {
@@ -52,12 +65,18 @@ AddCardDialog::AddCardDialog(Database &db, std::optional<qint64> deckId, QWidget
     m_status = new QLabel(this);
     m_status->setWordWrap(true);
 
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
-    m_addButton = buttons->addButton(tr("Add"), QDialogButtonBox::AcceptRole);
-    m_addButton->setToolTip(tr("Add the card and start the next one (Ctrl+Enter)"));
+    auto *buttons = new QDialogButtonBox(m_cardId ? QDialogButtonBox::Cancel
+                                                  : QDialogButtonBox::Close, this);
+    if (m_cardId) {
+        m_addButton = buttons->addButton(tr("Save"), QDialogButtonBox::AcceptRole);
+        m_addButton->setToolTip(tr("Save the changes (Ctrl+Enter)"));
+    } else {
+        m_addButton = buttons->addButton(tr("Add"), QDialogButtonBox::AcceptRole);
+        m_addButton->setToolTip(tr("Add the card and start the next one (Ctrl+Enter)"));
+    }
     m_addButton->setDefault(true);
     // `accepted` is deliberately left unconnected: adding keeps the dialog open.
-    connect(m_addButton, &QPushButton::clicked, this, &AddCardDialog::addCard);
+    connect(m_addButton, &QPushButton::clicked, this, &AddCardDialog::submit);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
 
     // Plain Enter inserts a new line inside a field, so adding uses Ctrl+Enter,
@@ -73,7 +92,7 @@ AddCardDialog::AddCardDialog(Database &db, std::optional<qint64> deckId, QWidget
     connect(m_front, &QPlainTextEdit::textChanged, this, &AddCardDialog::updateAddButton);
     connect(m_back, &QPlainTextEdit::textChanged, this, &AddCardDialog::updateAddButton);
 
-    if (m_deckCombo->count() == 0)
+    if (m_deckCombo->count() == 0 && !m_cardId)
         m_status->setText(tr("There are no decks to add cards to."));
     updateAddButton();
     resize(480, 360);
@@ -85,7 +104,7 @@ bool AddCardDialog::eventFilter(QObject *watched, QEvent *event) {
         const auto *key = static_cast<QKeyEvent *>(event);
         if ((key->key() == Qt::Key_Return || key->key() == Qt::Key_Enter)
             && key->modifiers().testFlag(Qt::ControlModifier)) {
-            addCard();
+            submit();
             return true; // never insert a line break for Ctrl+Enter
         }
     }
@@ -98,10 +117,30 @@ void AddCardDialog::updateAddButton() {
                             && !m_back->toPlainText().trimmed().isEmpty());
 }
 
-void AddCardDialog::addCard() {
+void AddCardDialog::submit() {
     if (!m_addButton->isEnabled())
         return; // Ctrl+Enter bypasses the button's enabled state
+    if (m_cardId)
+        saveCard();
+    else
+        addCard();
+}
 
+void AddCardDialog::saveCard() {
+    const QString front = m_front->toPlainText().trimmed();
+    const QString back = m_back->toPlainText().trimmed();
+
+    QString error;
+    if (!Cards::update(m_db.connection(), *m_cardId, front, back,
+                       QDateTime::currentMSecsSinceEpoch(), &error)) {
+        m_status->setText(tr("Could not save the card: %1").arg(error));
+        return;
+    }
+    emit cardEdited(*m_cardId);
+    accept();
+}
+
+void AddCardDialog::addCard() {
     const qint64 deckId = m_deckCombo->currentData().toLongLong();
     // Surrounding blank lines and spaces are never intentional; inner ones are kept.
     const QString front = m_front->toPlainText().trimmed();

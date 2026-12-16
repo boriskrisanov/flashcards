@@ -43,6 +43,33 @@ std::optional<qint64> create(const QSqlDatabase &db, qint64 deckId, const QStrin
     return query.lastInsertId().toLongLong();
 }
 
+bool update(const QSqlDatabase &db, qint64 cardId, const QString &front, const QString &back,
+            qint64 nowMs, QString *error) {
+    QSqlQuery query(db);
+    if (!query.prepare(QStringLiteral(
+            "UPDATE cards SET front = :front, back = :back, modified_at = :modified "
+            "WHERE id = :id"))) {
+        if (error)
+            *error = query.lastError().text();
+        return false;
+    }
+    query.bindValue(QStringLiteral(":front"), front);
+    query.bindValue(QStringLiteral(":back"), back);
+    query.bindValue(QStringLiteral(":modified"), nowMs);
+    query.bindValue(QStringLiteral(":id"), cardId);
+    if (!query.exec()) {
+        if (error)
+            *error = query.lastError().text();
+        return false;
+    }
+    if (query.numRowsAffected() != 1) {
+        if (error)
+            *error = QStringLiteral("The card no longer exists.");
+        return false;
+    }
+    return true;
+}
+
 bool list(const QSqlDatabase &db, const CardFilter &filter, QList<CardRow> &out, QString *error) {
     // The WHERE clause is assembled from fixed fragments only; every value
     // that comes from the user is bound.

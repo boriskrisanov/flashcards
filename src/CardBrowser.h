@@ -41,6 +41,7 @@ private:
     void reloadCards();
     void updateTitle();
     void openAddCard();
+    void openEditCard(const QModelIndex &index);
     void updateInfoPanel();
     QList<qint64> selectedCardIds() const;
     void selectCards(const QList<qint64> &ids);

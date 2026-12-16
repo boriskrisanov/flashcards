@@ -80,6 +80,7 @@ CardBrowser::CardBrowser(Database &db, QWidget *parent) : QWidget(parent), m_db(
 
     connect(m_table->selectionModel(), &QItemSelectionModel::selectionChanged, this,
             &CardBrowser::updateInfoPanel);
+    connect(m_table, &QTableView::doubleClicked, this, &CardBrowser::openEditCard);
 
     // Shown instead of the table when nothing matches.
     m_emptyLabel = new QLabel(this);
@@ -207,6 +208,21 @@ void CardBrowser::openAddCard() {
         emit cardsChanged();
     });
     dialog->show();
+}
+
+void CardBrowser::openEditCard(const QModelIndex &index) {
+    if (!index.isValid())
+        return;
+    const CardRow &card = m_model->card(m_proxy->mapToSource(index).row());
+    // Window-modal: the dialog holds a copy of the card, so the list must not
+    // change underneath it.
+    auto *dialog = new AddCardDialog(m_db, card, this);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    connect(dialog, &AddCardDialog::cardEdited, this, [this] {
+        reloadCards();
+        emit cardsChanged();
+    });
+    dialog->open();
 }
 
 QList<qint64> CardBrowser::selectedCardIds() const {
