@@ -5,12 +5,28 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets Sql)
 qt_standard_project_setup()
+
+# Data layer, shared by the app and the tests.
+add_library(flashcards_core STATIC
+    src/Database.cpp
+    src/Database.h
+)
+target_include_directories(flashcards_core PUBLIC src)
+target_link_libraries(flashcards_core PUBLIC Qt6::Sql)
 
 qt_add_executable(flashcards
     src/main.cpp
     src/MainWindow.cpp
     src/MainWindow.h
 )
-target_link_libraries(flashcards PRIVATE Qt6::Widgets)
+target_link_libraries(flashcards PRIVATE flashcards_core Qt6::Widgets)
+
+include(CTest)
+if(BUILD_TESTING)
+    find_package(Qt6 REQUIRED COMPONENTS Test)
+    qt_add_executable(tst_database tests/tst_database.cpp)
+    target_link_libraries(tst_database PRIVATE flashcards_core Qt6::Test)
+    add_test(NAME tst_database COMMAND tst_database)
+endif()
