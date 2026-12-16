@@ -1,6 +1,7 @@
 #include "CardBrowser.h"
 
 #include "AddCardDialog.h"
+#include "CardInfoView.h"
 #include "CardTableModel.h"
 #include "Database.h"
 #include "Decks.h"
@@ -13,6 +14,8 @@
 #include <QLineEdit>
 #include <QPushButton>
 #include <QSortFilterProxyModel>
+#include <QSet>
+#include <QSplitter>
 #include <QStackedWidget>
 #include <QTableView>
 #include <QTimer>
@@ -35,10 +38,17 @@ CardBrowser::CardBrowser(Database &db, QWidget *parent) : QWidget(parent), m_db(
     m_addButton->setShortcut(QKeySequence::New);
     connect(m_addButton, &QPushButton::clicked, this, &CardBrowser::openAddCard);
 
+    m_infoButton = new QPushButton(tr("Info"), this);
+    m_infoButton->setToolTip(tr("Show or hide the selected card's review history and FSRS values (Ctrl+I)"));
+    m_infoButton->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_I));
+    m_infoButton->setCheckable(true);
+    m_infoButton->setChecked(true);
+
     auto *toolbar = new QHBoxLayout;
     toolbar->addWidget(m_deckCombo);
     toolbar->addWidget(m_search, 1);
     toolbar->addWidget(m_countLabel);
+    toolbar->addWidget(m_infoButton);
     toolbar->addWidget(m_addButton);
 
     // Table.
@@ -68,6 +78,9 @@ CardBrowser::CardBrowser(Database &db, QWidget *parent) : QWidget(parent), m_db(
                        CardTableModel::DueColumn, CardTableModel::CreatedColumn})
         header->setSectionResizeMode(column, QHeaderView::ResizeToContents);
 
+    connect(m_table->selectionModel(), &QItemSelectionModel::selectionChanged, this,
+            &CardBrowser::updateInfoPanel);
+
     // Shown instead of the table when nothing matches.
     m_emptyLabel = new QLabel(this);
     m_emptyLabel->setAlignment(Qt::AlignCenter);
@@ -78,9 +91,22 @@ CardBrowser::CardBrowser(Database &db, QWidget *parent) : QWidget(parent), m_db(
     m_stack->addWidget(m_table);
     m_stack->addWidget(m_emptyLabel);
 
+    // Side panel with the selected card's details.
+    m_info = new CardInfoView(m_db, this);
+    m_info->setMinimumWidth(280);
+
+    m_splitter = new QSplitter(Qt::Horizontal, this);
+    m_splitter->addWidget(m_stack);
+    m_splitter->addWidget(m_info);
+    m_splitter->setStretchFactor(0, 1);
+    m_splitter->setStretchFactor(1, 1);
+    m_splitter->setCollapsible(0, false);
+    connect(m_infoButton, &QPushButton::toggled, m_info, &QWidget::setVisible);
+    connect(m_infoButton, &QPushButton::toggled, this, &CardBrowser::updateInfoPanel);
+
     auto *layout = new QVBoxLayout(this);
     layout->addLayout(toolbar);
-    layout->addWidget(m_stack, 1);
+    layout->addWidget(m_splitter, 1);
 
     // Search runs shortly after typing stops rather than on every key.
     m_searchTimer = new QTimer(this);
@@ -138,6 +164,9 @@ void CardBrowser::reloadDecks() {
 }
 
 void CardBrowser::reloadCards() {
+    // Keep the selection across the reload, for the cards still listed.
+    const QList<qint64> selected = selectedCardIds();
+
     QList<CardRow> cards;
     QString error;
     const bool ok = Cards::list(m_db.connection(), m_filter, cards, &error);
@@ -158,6 +187,8 @@ void CardBrowser::reloadCards() {
                                                 : tr("There are no cards yet."));
     }
     m_stack->setCurrentWidget(ok && count > 0 ? static_cast<QWidget *>(m_table) : m_emptyLabel);
+    selectCards(selected);
+    updateInfoPanel();
 
     updateTitle();
 }
@@ -176,4 +207,41 @@ void CardBrowser::openAddCard() {
         emit cardsChanged();
     });
     dialog->show();
+}
+
+QList<qint64> CardBrowser::selectedCardIds() const {
+    QList<qint64> ids;
+    for (const QModelIndex &index : m_table->selectionModel()->selectedRows())
+        ids << index.data(CardTableModel::CardIdRole).toLongLong();
+    return ids;
+}
+
+void CardBrowser::selectCards(const QList<qint64> &ids) {
+    const QSet<qint64> wanted(ids.cbegin(), ids.cend());
+    QItemSelection selection;
+    QModelIndex first;
+    for (int row = 0; row < m_proxy->rowCount(); ++row) {
+        const QModelIndex index = m_proxy->index(row, 0);
+        if (wanted.contains(index.data(CardTableModel::CardIdRole).toLongLong())) {
+            selection.select(index, index);
+            if (!first.isValid())
+                first = index;
+        }
+    }
+    m_table->selectionModel()->select(
+        selection, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+    if (first.isValid())
+        m_table->selectionModel()->setCurrentIndex(first, QItemSelectionModel::NoUpdate);
+}
+
+void CardBrowser::updateInfoPanel() {
+    if (!m_info->isVisibleTo(this))
+        return; // hidden: nothing to keep up to date
+    const QList<qint64> ids = selectedCardIds();
+    if (ids.size() == 1)
+        m_info->setCard(ids.first());
+    else if (ids.isEmpty())
+        m_info->setCard(std::nullopt, tr("Select a card to see its review history and FSRS values."));
+    else
+        m_info->setCard(std::nullopt, tr("%1 cards selected.").arg(ids.size()));
 }

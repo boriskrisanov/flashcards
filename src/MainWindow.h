@@ -4,7 +4,9 @@
 #include <QPointer>
 
 class CardBrowser;
+class StudyView;
 class Database;
+class QStackedWidget;
 class QTreeWidget;
 
 class MainWindow : public QMainWindow {
@@ -24,8 +26,13 @@ signals:
 private:
     QWidget *createDeckActions(qint64 deckId);
     void showCards(qint64 deckId);
+    void showStudy(qint64 deckId);
+    void showDecks();
+    QString deckName(qint64 deckId) const;
 
     Database &m_db;
+    QStackedWidget *m_pages = nullptr; // deck list, or studying
     QTreeWidget *m_deckList = nullptr;
-    QPointer<CardBrowser> m_cardBrowser; // created on first use
+    StudyView *m_studyView = nullptr;
+    QPointer<CardBrowser> m_cardBrowser; // a separate window, created on first use
 };

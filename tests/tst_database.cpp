@@ -81,6 +81,27 @@ private slots:
         QCOMPARE(scalar(db, QStringLiteral("SELECT count(*) FROM decks")), 1);
     }
 
+    void upgradesVersion1() {
+        // Turn a fresh database back into version 1 (no cards.step), with a card in it.
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("v1.sqlite3"));
+        {
+            Database db;
+            QVERIFY(db.open(path));
+            QSqlQuery q(db.connection());
+            QVERIFY(q.exec(QStringLiteral("ALTER TABLE cards DROP COLUMN step")));
+            QVERIFY(q.exec(QStringLiteral("PRAGMA user_version = 1")));
+            QVERIFY(q.exec(QStringLiteral("INSERT INTO decks (name, created_at) VALUES ('d', 0)")));
+            QVERIFY(q.exec(QStringLiteral(
+                "INSERT INTO cards (deck_id, front, back, created_at, modified_at) "
+                "VALUES (1, 'q', 'a', 0, 0)")));
+        }
+        Database db;
+        QVERIFY2(db.open(path), qPrintable(db.lastError()));
+        QCOMPARE(scalar(db, QStringLiteral("PRAGMA user_version")), Database::SchemaVersion);
+        QCOMPARE(scalar(db, QStringLiteral("SELECT count(*) FROM cards WHERE step IS NULL")), 1);
+    }
+
     void refusesNewerSchema() {
         QTemporaryDir dir;
         const QString path = dir.filePath(QStringLiteral("future.sqlite3"));

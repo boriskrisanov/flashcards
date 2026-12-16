@@ -69,8 +69,15 @@ const std::array<std::span<const char *const>, Database::SchemaVersion> &migrati
         "CREATE INDEX reviews_time ON reviews(reviewed_at)",
     };
 
+    static constexpr const char *v2[] = {
+        // Index into the learning or relearning steps while a card is in
+        // state 1 or 3; NULL otherwise.
+        "ALTER TABLE cards ADD COLUMN step INTEGER",
+    };
+
     static const std::array<std::span<const char *const>, Database::SchemaVersion> all = {
         std::span<const char *const>(v1),
+        std::span<const char *const>(v2),
     };
     return all;
 }

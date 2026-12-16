@@ -10,7 +10,7 @@
 class Database {
 public:
     // The newest schema version this build knows how to create.
-    static constexpr int SchemaVersion = 1;
+    static constexpr int SchemaVersion = 2;
 
     Database();
     ~Database();

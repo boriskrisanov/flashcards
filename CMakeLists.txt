@@ -20,6 +20,10 @@ add_library(flashcards_core STATIC
     src/CardTableModel.h
     src/Fsrs.cpp
     src/Fsrs.h
+    src/Study.cpp
+    src/Study.h
+    src/CardInfo.cpp
+    src/CardInfo.h
 )
 target_include_directories(flashcards_core PUBLIC src)
 target_link_libraries(flashcards_core PUBLIC Qt6::Sql)
@@ -32,6 +36,10 @@ qt_add_executable(flashcards
     src/CardBrowser.h
     src/AddCardDialog.cpp
     src/AddCardDialog.h
+    src/StudyView.cpp
+    src/StudyView.h
+    src/CardInfoView.cpp
+    src/CardInfoView.h
 )
 target_link_libraries(flashcards PRIVATE flashcards_core Qt6::Widgets)
 
@@ -53,4 +61,12 @@ if(BUILD_TESTING)
     qt_add_executable(tst_fsrs tests/tst_fsrs.cpp)
     target_link_libraries(tst_fsrs PRIVATE flashcards_core Qt6::Test)
     add_test(NAME tst_fsrs COMMAND tst_fsrs)
+
+    qt_add_executable(tst_study tests/tst_study.cpp)
+    target_link_libraries(tst_study PRIVATE flashcards_core Qt6::Test)
+    add_test(NAME tst_study COMMAND tst_study)
+
+    qt_add_executable(tst_cardinfo tests/tst_cardinfo.cpp)
+    target_link_libraries(tst_cardinfo PRIVATE flashcards_core Qt6::Test)
+    add_test(NAME tst_cardinfo COMMAND tst_cardinfo)
 endif()

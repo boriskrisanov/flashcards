@@ -3,11 +3,13 @@
 #include "CardBrowser.h"
 #include "Database.h"
 #include "Decks.h"
+#include "StudyView.h"
 
 #include <QDateTime>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QPushButton>
+#include <QStackedWidget>
 #include <QStatusBar>
 #include <QTreeWidget>
 
@@ -35,11 +37,24 @@ MainWindow::MainWindow(Database &db, QWidget *parent) : QMainWindow(parent), m_d
     }
     header->setSectionResizeMode(ActionsColumn, QHeaderView::ResizeToContents);
 
-    setCentralWidget(m_deckList);
+    // Studying takes over the window; Back (or Esc) returns to the deck list.
+    m_studyView = new StudyView(m_db, this);
+    connect(m_studyView, &StudyView::closeRequested, this, &MainWindow::showDecks);
+    connect(m_studyView, &StudyView::reviewed, this, [this] {
+        refreshDecks();
+        if (m_cardBrowser)
+            m_cardBrowser->reload(); // states and due dates have changed
+    });
+
+    m_pages = new QStackedWidget(this);
+    m_pages->addWidget(m_deckList);
+    m_pages->addWidget(m_studyView);
+    setCentralWidget(m_pages);
     setWindowTitle(tr("Flashcards"));
-    resize(640, 420);
+    resize(720, 540);
 
     connect(this, &MainWindow::browseRequested, this, &MainWindow::showCards);
+    connect(this, &MainWindow::studyRequested, this, &MainWindow::showStudy);
 
     refreshDecks();
 }
@@ -50,7 +65,7 @@ void MainWindow::showCards(qint64 deckId) {
         // A separate window, owned by this one so it closes with the app.
         m_cardBrowser = new CardBrowser(m_db, this);
         m_cardBrowser->setWindowFlag(Qt::Window);
-        m_cardBrowser->resize(800, 500);
+        m_cardBrowser->resize(1100, 600);
         connect(m_cardBrowser, &CardBrowser::cardsChanged, this, &MainWindow::refreshDecks);
     } else {
         m_cardBrowser->reload(); // decks may have been added or renamed
@@ -59,6 +74,28 @@ void MainWindow::showCards(qint64 deckId) {
     m_cardBrowser->show();
     m_cardBrowser->raise();
     m_cardBrowser->activateWindow();
+}
+
+void MainWindow::showStudy(qint64 deckId) {
+    m_studyView->start(deckId);
+    m_pages->setCurrentWidget(m_studyView);
+    setWindowTitle(tr("Study: %1").arg(deckName(deckId)));
+}
+
+void MainWindow::showDecks() {
+    m_studyView->stop();
+    m_pages->setCurrentWidget(m_deckList);
+    setWindowTitle(tr("Flashcards"));
+    m_deckList->setFocus();
+}
+
+QString MainWindow::deckName(qint64 deckId) const {
+    for (int i = 0; i < m_deckList->topLevelItemCount(); ++i) {
+        const QTreeWidgetItem *item = m_deckList->topLevelItem(i);
+        if (item->data(NameColumn, Qt::UserRole).toLongLong() == deckId)
+            return item->text(NameColumn);
+    }
+    return QString();
 }
 
 void MainWindow::refreshDecks() {

@@ -4,12 +4,14 @@
 
 #include <QWidget>
 
+class CardInfoView;
 class CardTableModel;
 class Database;
 class QComboBox;
 class QLabel;
 class QLineEdit;
 class QPushButton;
+class QSplitter;
 class QSortFilterProxyModel;
 class QStackedWidget;
 class QTableView;
@@ -39,6 +41,9 @@ private:
     void reloadCards();
     void updateTitle();
     void openAddCard();
+    void updateInfoPanel();
+    QList<qint64> selectedCardIds() const;
+    void selectCards(const QList<qint64> &ids);
 
     Database &m_db;
     CardFilter m_filter;
@@ -51,6 +56,9 @@ private:
     QLabel *m_emptyLabel = nullptr;
     QLabel *m_countLabel = nullptr;
     QPushButton *m_addButton = nullptr;
+    QPushButton *m_infoButton = nullptr; // shows or hides the info panel
+    QSplitter *m_splitter = nullptr;
+    CardInfoView *m_info = nullptr;
     CardTableModel *m_model = nullptr;
     QSortFilterProxyModel *m_proxy = nullptr;
 };
