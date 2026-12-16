@@ -1,8 +1,8 @@
 #pragma once
 
+#include <QSqlDatabase>
 #include <QString>
 
-class QSqlDatabase;
 
 // Owns the app's SQLite connection and keeps its schema up to date.
 //

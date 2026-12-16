@@ -12,6 +12,8 @@ qt_standard_project_setup()
 add_library(flashcards_core STATIC
     src/Database.cpp
     src/Database.h
+    src/Decks.cpp
+    src/Decks.h
 )
 target_include_directories(flashcards_core PUBLIC src)
 target_link_libraries(flashcards_core PUBLIC Qt6::Sql)
@@ -29,4 +31,8 @@ if(BUILD_TESTING)
     qt_add_executable(tst_database tests/tst_database.cpp)
     target_link_libraries(tst_database PRIVATE flashcards_core Qt6::Test)
     add_test(NAME tst_database COMMAND tst_database)
+
+    qt_add_executable(tst_decks tests/tst_decks.cpp)
+    target_link_libraries(tst_decks PRIVATE flashcards_core Qt6::Test)
+    add_test(NAME tst_decks COMMAND tst_decks)
 endif()

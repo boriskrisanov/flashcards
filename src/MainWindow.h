@@ -2,17 +2,19 @@
 
 #include <QMainWindow>
 
-class QLabel;
+class Database;
+class QTreeWidget;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
 
 public:
-    explicit MainWindow(QWidget *parent = nullptr);
+    explicit MainWindow(Database &db, QWidget *parent = nullptr);
+
+    // Reloads the deck list from the database.
+    void refreshDecks();
 
 private:
-    void increment();
-
-    QLabel *m_label = nullptr;
-    int m_count = 0;
+    Database &m_db;
+    QTreeWidget *m_deckList = nullptr;
 };
