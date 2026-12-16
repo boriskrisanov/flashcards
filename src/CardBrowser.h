@@ -19,24 +19,28 @@ class QTimer;
 
 // A searchable list of cards, scoped by a CardFilter. The same component
 // serves "cards in this deck" and "all cards"; callers just set the filter.
-class CardBrowser : public QWidget {
+class CardBrowser : public QWidget
+{
     Q_OBJECT
 
-public:
+  public:
     explicit CardBrowser(Database &db, QWidget *parent = nullptr);
 
-    CardFilter filter() const { return m_filter; }
+    CardFilter filter() const
+    {
+        return m_filter;
+    }
     void setFilter(const CardFilter &filter);
 
     // Re-reads decks and cards from the database, keeping the filter.
     void reload();
 
-signals:
+  signals:
     void filterChanged(const CardFilter &filter);
     // Emitted after this browser adds, edits or removes cards.
     void cardsChanged();
 
-private:
+  private:
     void reloadDecks();
     void reloadCards();
     void updateTitle();

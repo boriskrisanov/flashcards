@@ -10,23 +10,24 @@ class Database;
 class QStackedWidget;
 class QTreeWidget;
 
-class MainWindow : public QMainWindow {
+class MainWindow : public QMainWindow
+{
     Q_OBJECT
 
-public:
+  public:
     explicit MainWindow(Database &db, QWidget *parent = nullptr);
 
     // Reloads the deck list from the database.
     void refreshDecks();
 
-signals:
+  signals:
     // Emitted by the inline buttons in the deck list.
     void studyRequested(qint64 deckId);
     void browseRequested(qint64 deckId);
     // The user asked to restart the app, to apply a setting.
     void restartRequested();
 
-private:
+  private:
     QWidget *createDeckActions(qint64 deckId);
     void showCards(qint64 deckId);
     void showStudy(qint64 deckId);

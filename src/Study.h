@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Cards.h"
 #include "Fsrs.h"
 
 #include <QString>
@@ -18,29 +19,40 @@ class QSqlDatabase;
 //   3. new cards, oldest first, up to the daily limit;
 //   4. learning cards due within the learn-ahead window, so a short session
 //      does not stall waiting a few minutes for the last card.
-struct StudyOptions {
+struct StudyOptions
+{
     int newPerDay = 20;
     qint64 learnAheadMs = 20 * 60'000;
 };
 
-struct StudyCard {
-    qint64 id = 0;
+// One prompt to study. `front` is what is shown first and `back` the answer,
+// already swapped for a reverse prompt.
+struct StudyCard
+{
+    qint64 promptId = 0;
+    qint64 cardId = 0;
+    PromptKind kind = PromptKind::Forward;
     QString front;
     QString back;
     Fsrs::Memory memory;
 };
 
-struct StudyCounts {
+struct StudyCounts
+{
     int newCount = 0;      // new cards still available today
     int learningCount = 0; // learning/relearning cards due within the learn-ahead window
     int reviewCount = 0;   // review cards due now
     // Earliest due time of the learning cards that are not yet in learningCount.
     std::optional<qint64> nextLearningDueMs;
 
-    int total() const { return newCount + learningCount + reviewCount; }
+    int total() const
+    {
+        return newCount + learningCount + reviewCount;
+    }
 };
 
-namespace Study {
+namespace Study
+{
 
 // Recorded in reviews.scheduler.
 inline constexpr char SchedulerName[] = "fsrs-6";

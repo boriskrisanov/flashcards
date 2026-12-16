@@ -13,15 +13,21 @@
 
 #include <cmath>
 
-namespace {
+namespace
+{
 
 constexpr int ScalePercents[] = {75, 90, 100, 110, 125, 150, 175, 200};
 
-bool sameScale(double a, double b) { return std::abs(a - b) < 0.001; }
+bool sameScale(double a, double b)
+{
+    return std::abs(a - b) < 0.001;
+}
 
 } // namespace
 
-SettingsView::SettingsView(QWidget *parent) : QWidget(parent) {
+SettingsView::SettingsView(QWidget *parent)
+    : QWidget(parent)
+{
     auto *back = new QPushButton(tr("‹ Decks"));
     back->setToolTip(tr("Back to the deck list (Esc)"));
     back->setFlat(true);
@@ -47,11 +53,13 @@ SettingsView::SettingsView(QWidget *parent) : QWidget(parent) {
     for (int percent : ScalePercents)
         m_scale->addItem(QStringLiteral("%1 %").arg(percent), percent / 100.0);
     int index = -1;
-    for (int i = 0; i < m_scale->count(); ++i) {
+    for (int i = 0; i < m_scale->count(); ++i)
+    {
         if (sameScale(m_scale->itemData(i).toDouble(), saved))
             index = i;
     }
-    if (index < 0) { // a value set by hand in the settings file
+    if (index < 0)
+    { // a value set by hand in the settings file
         m_scale->addItem(QStringLiteral("%1 %").arg(qRound(saved * 100)), saved);
         index = m_scale->count() - 1;
     }
@@ -93,12 +101,14 @@ SettingsView::SettingsView(QWidget *parent) : QWidget(parent) {
     updateRestartNotice();
 }
 
-void SettingsView::scaleChosen(int index) {
+void SettingsView::scaleChosen(int index)
+{
     AppSettings().setUiScale(m_scale->itemData(index).toDouble());
     updateRestartNotice();
 }
 
-void SettingsView::updateRestartNotice() {
+void SettingsView::updateRestartNotice()
+{
     // Shown only while the saved scale differs from the one in use.
     const bool pending = !sameScale(AppSettings().uiScale(), UiScale::active());
     m_restartNotice->setVisible(pending);

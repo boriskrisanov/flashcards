@@ -18,13 +18,24 @@
 #include <QTreeWidget>
 #include <QVBoxLayout>
 
-namespace {
+namespace
+{
 
-enum Column { NameColumn, NewColumn, DueColumn, TotalColumn, ActionsColumn, ColumnCount };
+enum Column
+{
+    NameColumn,
+    NewColumn,
+    DueColumn,
+    TotalColumn,
+    ActionsColumn,
+    ColumnCount
+};
 
 } // namespace
 
-MainWindow::MainWindow(Database &db, QWidget *parent) : QMainWindow(parent), m_db(db) {
+MainWindow::MainWindow(Database &db, QWidget *parent)
+    : QMainWindow(parent), m_db(db)
+{
     m_deckList = new QTreeWidget(this);
     m_deckList->setColumnCount(ColumnCount);
     m_deckList->setHeaderLabels({tr("Deck"), tr("New"), tr("Due"), tr("Total"), QString()});
@@ -36,7 +47,8 @@ MainWindow::MainWindow(Database &db, QWidget *parent) : QMainWindow(parent), m_d
     QHeaderView *header = m_deckList->header();
     header->setStretchLastSection(false);
     header->setSectionResizeMode(NameColumn, QHeaderView::Stretch);
-    for (int column : {NewColumn, DueColumn, TotalColumn}) {
+    for (int column : {NewColumn, DueColumn, TotalColumn})
+    {
         header->setSectionResizeMode(column, QHeaderView::ResizeToContents);
         m_deckList->headerItem()->setTextAlignment(column, Qt::AlignRight | Qt::AlignVCenter);
     }
@@ -74,11 +86,12 @@ MainWindow::MainWindow(Database &db, QWidget *parent) : QMainWindow(parent), m_d
     // Studying and settings take over the window; Back (or Esc) returns to the deck list.
     m_studyView = new StudyView(m_db, this);
     connect(m_studyView, &StudyView::closeRequested, this, &MainWindow::showDecks);
-    connect(m_studyView, &StudyView::reviewed, this, [this] {
-        refreshDecks();
-        if (m_cardBrowser)
-            m_cardBrowser->reload(); // states and due dates have changed
-    });
+    connect(m_studyView, &StudyView::reviewed, this, [this]
+            {
+                refreshDecks();
+                if (m_cardBrowser)
+                    m_cardBrowser->reload(); // states and due dates have changed
+            });
 
     m_settingsView = new SettingsView(this);
     connect(m_settingsView, &SettingsView::closeRequested, this, &MainWindow::showDecks);
@@ -98,15 +111,19 @@ MainWindow::MainWindow(Database &db, QWidget *parent) : QMainWindow(parent), m_d
     refreshDecks();
 }
 
-void MainWindow::showCards(qint64 deckId) {
+void MainWindow::showCards(qint64 deckId)
+{
     // One card window, reused: opening another deck's cards retargets it.
-    if (!m_cardBrowser) {
+    if (!m_cardBrowser)
+    {
         // A separate window, owned by this one so it closes with the app.
         m_cardBrowser = new CardBrowser(m_db, this);
         m_cardBrowser->setWindowFlag(Qt::Window);
         m_cardBrowser->resize(1100, 600);
         connect(m_cardBrowser, &CardBrowser::cardsChanged, this, &MainWindow::refreshDecks);
-    } else {
+    }
+    else
+    {
         m_cardBrowser->reload(); // decks may have been added or renamed
     }
     m_cardBrowser->setFilter(CardFilter{.deckId = deckId});
@@ -115,27 +132,32 @@ void MainWindow::showCards(qint64 deckId) {
     m_cardBrowser->activateWindow();
 }
 
-void MainWindow::showStudy(qint64 deckId) {
+void MainWindow::showStudy(qint64 deckId)
+{
     m_studyView->start(deckId);
     m_pages->setCurrentWidget(m_studyView);
     setWindowTitle(tr("Study: %1").arg(deckName(deckId)));
 }
 
-void MainWindow::showDecks() {
+void MainWindow::showDecks()
+{
     m_studyView->stop();
     m_pages->setCurrentWidget(m_deckPage);
     setWindowTitle(tr("Flashcards"));
     m_deckList->setFocus();
 }
 
-void MainWindow::showSettings() {
+void MainWindow::showSettings()
+{
     m_pages->setCurrentWidget(m_settingsView);
     setWindowTitle(tr("Settings"));
 }
 
-void MainWindow::createDeck() {
+void MainWindow::createDeck()
+{
     QString name;
-    for (;;) {
+    for (;;)
+    {
         bool ok = false;
         name = QInputDialog::getText(this, tr("New Deck"), tr("Name:"), QLineEdit::Normal, name, &ok)
                    .trimmed();
@@ -155,12 +177,14 @@ void MainWindow::createDeck() {
     QString error;
     const std::optional<qint64> id =
         Decks::create(m_db.connection(), name, QDateTime::currentMSecsSinceEpoch(), &error);
-    if (!id) {
+    if (!id)
+    {
         QMessageBox::warning(this, tr("New Deck"), tr("Could not create the deck: %1").arg(error));
         return;
     }
     refreshDecks();
-    for (int i = 0; i < m_deckList->topLevelItemCount(); ++i) {
+    for (int i = 0; i < m_deckList->topLevelItemCount(); ++i)
+    {
         QTreeWidgetItem *item = m_deckList->topLevelItem(i);
         if (item->data(NameColumn, Qt::UserRole).toLongLong() == *id)
             m_deckList->setCurrentItem(item);
@@ -169,8 +193,10 @@ void MainWindow::createDeck() {
         m_cardBrowser->reload(); // its deck choices are now out of date
 }
 
-QString MainWindow::deckName(qint64 deckId) const {
-    for (int i = 0; i < m_deckList->topLevelItemCount(); ++i) {
+QString MainWindow::deckName(qint64 deckId) const
+{
+    for (int i = 0; i < m_deckList->topLevelItemCount(); ++i)
+    {
         const QTreeWidgetItem *item = m_deckList->topLevelItem(i);
         if (item->data(NameColumn, Qt::UserRole).toLongLong() == deckId)
             return item->text(NameColumn);
@@ -178,10 +204,12 @@ QString MainWindow::deckName(qint64 deckId) const {
     return QString();
 }
 
-void MainWindow::refreshDecks() {
+void MainWindow::refreshDecks()
+{
     QList<DeckSummary> decks;
     QString error;
-    if (!Decks::list(m_db.connection(), QDateTime::currentMSecsSinceEpoch(), decks, &error)) {
+    if (!Decks::list(m_db.connection(), QDateTime::currentMSecsSinceEpoch(), decks, &error))
+    {
         statusBar()->showMessage(tr("Could not load decks: %1").arg(error));
         return;
     }
@@ -190,7 +218,8 @@ void MainWindow::refreshDecks() {
     const QVariant selectedId = current ? current->data(NameColumn, Qt::UserRole) : QVariant();
 
     m_deckList->clear();
-    for (const DeckSummary &deck : decks) {
+    for (const DeckSummary &deck : decks)
+    {
         auto *item = new QTreeWidgetItem(m_deckList);
         item->setData(NameColumn, Qt::UserRole, deck.id);
         item->setText(NameColumn, deck.name);
@@ -202,7 +231,8 @@ void MainWindow::refreshDecks() {
         m_deckList->setItemWidget(item, ActionsColumn, createDeckActions(deck.id));
     }
     QTreeWidgetItem *select = m_deckList->topLevelItem(0);
-    for (int i = 0; i < m_deckList->topLevelItemCount(); ++i) {
+    for (int i = 0; i < m_deckList->topLevelItemCount(); ++i)
+    {
         QTreeWidgetItem *item = m_deckList->topLevelItem(i);
         if (selectedId.isValid() && item->data(NameColumn, Qt::UserRole) == selectedId)
             select = item;
@@ -213,7 +243,8 @@ void MainWindow::refreshDecks() {
     statusBar()->showMessage(decks.size() == 1 ? tr("1 deck") : tr("%1 decks").arg(decks.size()));
 }
 
-QWidget *MainWindow::createDeckActions(qint64 deckId) {
+QWidget *MainWindow::createDeckActions(qint64 deckId)
+{
     auto *container = new QWidget;
     auto *layout = new QHBoxLayout(container);
     layout->setContentsMargins(4, 2, 4, 2);
@@ -221,14 +252,17 @@ QWidget *MainWindow::createDeckActions(qint64 deckId) {
 
     auto *study = new QPushButton(tr("Study"), container);
     study->setToolTip(tr("Study this deck"));
-    connect(study, &QPushButton::clicked, this, [this, deckId] { emit studyRequested(deckId); });
+    connect(study, &QPushButton::clicked, this, [this, deckId]
+            { emit studyRequested(deckId); });
 
     auto *browse = new QPushButton(tr("Cards"), container);
     browse->setToolTip(tr("View the cards in this deck"));
-    connect(browse, &QPushButton::clicked, this, [this, deckId] { emit browseRequested(deckId); });
+    connect(browse, &QPushButton::clicked, this, [this, deckId]
+            { emit browseRequested(deckId); });
 
     // Keep keyboard focus on the list rather than tabbing through every row's buttons.
-    for (QPushButton *button : {study, browse}) {
+    for (QPushButton *button : {study, browse})
+    {
         button->setFocusPolicy(Qt::NoFocus);
         layout->addWidget(button);
     }

@@ -5,9 +5,11 @@
 #include <QSqlQuery>
 #include <QVariant>
 
-namespace {
+namespace
+{
 
-bool fail(QString *error, const QSqlQuery &query) {
+bool fail(QString *error, const QSqlQuery &query)
+{
     if (error)
         *error = query.lastError().text();
     return false;
@@ -15,20 +17,24 @@ bool fail(QString *error, const QSqlQuery &query) {
 
 } // namespace
 
-namespace Decks {
+namespace Decks
+{
 
-bool list(const QSqlDatabase &db, qint64 nowMs, QList<DeckSummary> &out, QString *error) {
+bool list(const QSqlDatabase &db, qint64 nowMs, QList<DeckSummary> &out, QString *error)
+{
     QSqlQuery query(db);
     query.setForwardOnly(true);
-    // state 0 = new; see the cards table in Database.cpp.
+    // New and due count prompts, total counts cards. state 0 = new; see the
+    // prompts table in Database.cpp.
     if (!query.prepare(QStringLiteral(R"sql(
         SELECT d.id,
                d.name,
-               coalesce(sum(c.state = 0), 0),
-               coalesce(sum(c.state <> 0 AND c.due <= :now), 0),
-               count(c.id)
+               coalesce(sum(p.state = 0), 0),
+               coalesce(sum(p.state <> 0 AND p.due <= :now), 0),
+               count(DISTINCT c.id)
         FROM decks d
         LEFT JOIN cards c ON c.deck_id = d.id
+        LEFT JOIN prompts p ON p.card_id = c.id
         GROUP BY d.id
         ORDER BY d.name COLLATE NOCASE, d.id
     )sql")))
@@ -38,7 +44,8 @@ bool list(const QSqlDatabase &db, qint64 nowMs, QList<DeckSummary> &out, QString
         return fail(error, query);
 
     QList<DeckSummary> decks;
-    while (query.next()) {
+    while (query.next())
+    {
         decks.append(DeckSummary{
             .id = query.value(0).toLongLong(),
             .name = query.value(1).toString(),
@@ -54,22 +61,26 @@ bool list(const QSqlDatabase &db, qint64 nowMs, QList<DeckSummary> &out, QString
 }
 
 std::optional<qint64> create(const QSqlDatabase &db, const QString &name, qint64 nowMs,
-                             QString *error) {
+                             QString *error)
+{
     QSqlQuery query(db);
-    if (!query.prepare(QStringLiteral("INSERT INTO decks (name, created_at) VALUES (:name, :now)"))) {
+    if (!query.prepare(QStringLiteral("INSERT INTO decks (name, created_at) VALUES (:name, :now)")))
+    {
         fail(error, query);
         return std::nullopt;
     }
     query.bindValue(QStringLiteral(":name"), name);
     query.bindValue(QStringLiteral(":now"), nowMs);
-    if (!query.exec()) {
+    if (!query.exec())
+    {
         fail(error, query);
         return std::nullopt;
     }
     return query.lastInsertId().toLongLong();
 }
 
-bool seedIfEmpty(const QSqlDatabase &db, qint64 nowMs, QString *error) {
+bool seedIfEmpty(const QSqlDatabase &db, qint64 nowMs, QString *error)
+{
     QSqlQuery query(db);
     // A single statement, so it cannot half-apply.
     if (!query.prepare(QStringLiteral(

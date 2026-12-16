@@ -19,10 +19,11 @@ class QTimer;
 // Studies one deck: shows a card's front, then its back and the four grade
 // buttons, records the answer and moves on to the next card. A page of the
 // main window.
-class StudyView : public QWidget {
+class StudyView : public QWidget
+{
     Q_OBJECT
 
-public:
+  public:
     explicit StudyView(Database &db, QWidget *parent = nullptr);
 
     // Starts a new session on `deckId`.
@@ -30,13 +31,13 @@ public:
     // Ends the session (stops waiting for learning cards to come due).
     void stop();
 
-signals:
+  signals:
     // A card was answered: deck counts and card states have changed.
     void reviewed();
     // The user asked to go back to the deck list.
     void closeRequested();
 
-private:
+  private:
     void showNext();
     void showAnswer();
     void answer(Fsrs::Grade grade);

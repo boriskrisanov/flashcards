@@ -18,18 +18,30 @@
 
 #include <algorithm>
 
-namespace {
+namespace
+{
 
-enum ContentPage { CardPage, MessagePage };
-enum ControlsPage { ShowAnswerPage, GradePage, NoControlsPage };
+enum ContentPage
+{
+    CardPage,
+    MessagePage
+};
+enum ControlsPage
+{
+    ShowAnswerPage,
+    GradePage,
+    NoControlsPage
+};
 
-Fsrs::Parameters previewParameters() {
+Fsrs::Parameters previewParameters()
+{
     Fsrs::Parameters p;
     p.fuzz = false;
     return p;
 }
 
-QLabel *makeCardLabel(QWidget *parent, double scale) {
+QLabel *makeCardLabel(QWidget *parent, double scale)
+{
     auto *label = new QLabel(parent);
     label->setTextFormat(Qt::PlainText); // card text is never interpreted as HTML
     label->setWordWrap(true);
@@ -44,7 +56,8 @@ QLabel *makeCardLabel(QWidget *parent, double scale) {
 } // namespace
 
 StudyView::StudyView(Database &db, QWidget *parent)
-    : QWidget(parent), m_db(db), m_preview(previewParameters()) {
+    : QWidget(parent), m_db(db), m_preview(previewParameters())
+{
     m_counts = new QLabel(this);
     m_counts->setAlignment(Qt::AlignCenter);
     m_counts->setTextFormat(Qt::RichText); // only our own numbers go in here
@@ -95,14 +108,16 @@ StudyView::StudyView(Database &db, QWidget *parent)
     auto *gradeLayout = new QHBoxLayout(gradePage);
     gradeLayout->setContentsMargins(0, 0, 0, 0);
     const QString gradeNames[] = {tr("Again"), tr("Hard"), tr("Good"), tr("Easy")};
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < 4; ++i)
+    {
         auto *button = new QPushButton;
         button->setMinimumHeight(48);
         button->setToolTip(i == 2 ? tr("%1 (%2, Space or Enter)").arg(gradeNames[i]).arg(i + 1)
                                   : tr("%1 (%2)").arg(gradeNames[i]).arg(i + 1));
         button->setProperty("gradeName", gradeNames[i]);
         const auto grade = static_cast<Fsrs::Grade>(i + 1);
-        connect(button, &QPushButton::clicked, this, [this, grade] { answer(grade); });
+        connect(button, &QPushButton::clicked, this, [this, grade]
+                { answer(grade); });
         gradeLayout->addWidget(button);
         m_gradeButtons[i] = button;
     }
@@ -117,11 +132,13 @@ StudyView::StudyView(Database &db, QWidget *parent)
     m_showAnswer->setFocusPolicy(Qt::NoFocus);
     for (QPushButton *button : m_gradeButtons)
         button->setFocusPolicy(Qt::NoFocus);
-    auto onKey = [this](const QKeySequence &key, auto handler) {
+    auto onKey = [this](const QKeySequence &key, auto handler)
+    {
         auto *shortcut = new QShortcut(key, this);
         connect(shortcut, &QShortcut::activated, this, handler);
     };
-    auto primary = [this] {
+    auto primary = [this]
+    {
         if (!m_card)
             return;
         if (m_answerShown)
@@ -132,12 +149,13 @@ StudyView::StudyView(Database &db, QWidget *parent)
     onKey(QKeySequence(Qt::Key_Space), primary);
     onKey(QKeySequence(Qt::Key_Return), primary);
     onKey(QKeySequence(Qt::Key_Enter), primary);
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < 4; ++i)
+    {
         const auto grade = static_cast<Fsrs::Grade>(i + 1);
-        onKey(QKeySequence(Qt::Key_1 + i), [this, grade] {
+        onKey(QKeySequence(Qt::Key_1 + i), [this, grade]
+              {
             if (m_card && m_answerShown)
-                answer(grade);
-        });
+                answer(grade); });
     }
 
     m_infoButton = new QPushButton(tr("Info"));
@@ -145,7 +163,8 @@ StudyView::StudyView(Database &db, QWidget *parent)
     m_infoButton->setFlat(true);
     m_infoButton->setFocusPolicy(Qt::NoFocus);
     connect(m_infoButton, &QPushButton::clicked, this, &StudyView::openCardInfo);
-    onKey(QKeySequence(Qt::Key_I), [this] { openCardInfo(); });
+    onKey(QKeySequence(Qt::Key_I), [this]
+          { openCardInfo(); });
 
     m_wakeTimer = new QTimer(this);
     m_wakeTimer->setSingleShot(true);
@@ -156,7 +175,8 @@ StudyView::StudyView(Database &db, QWidget *parent)
     back->setFlat(true);
     back->setFocusPolicy(Qt::NoFocus);
     connect(back, &QPushButton::clicked, this, &StudyView::closeRequested);
-    onKey(QKeySequence(Qt::Key_Escape), [this] { emit closeRequested(); });
+    onKey(QKeySequence(Qt::Key_Escape), [this]
+          { emit closeRequested(); });
 
     // Counts centred between Back and Info, which are kept the same width.
     const int sideWidth = std::max(back->sizeHint().width(), m_infoButton->sizeHint().width());
@@ -173,36 +193,41 @@ StudyView::StudyView(Database &db, QWidget *parent)
     layout->addWidget(m_controls);
 }
 
-void StudyView::start(qint64 deckId) {
+void StudyView::start(qint64 deckId)
+{
     m_deckId = deckId;
     m_sessionId = QUuid::createUuid().toString(QUuid::WithoutBraces);
     showNext();
 }
 
-void StudyView::stop() {
+void StudyView::stop()
+{
     m_wakeTimer->stop();
     m_card.reset();
 }
 
-qint64 StudyView::dayStartMs(qint64 nowMs) {
+qint64 StudyView::dayStartMs(qint64 nowMs)
+{
     return QDateTime::fromMSecsSinceEpoch(nowMs).date().startOfDay().toMSecsSinceEpoch();
 }
 
-void StudyView::showNext() {
+void StudyView::showNext()
+{
     m_wakeTimer->stop();
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     const qint64 dayStart = dayStartMs(now);
 
     StudyCounts counts;
     QString error;
-    if (!Study::counts(m_db.connection(), m_deckId, now, dayStart, m_options, counts, &error)
-        || !Study::next(m_db.connection(), m_deckId, now, dayStart, m_options, m_card, &error)) {
+    if (!Study::counts(m_db.connection(), m_deckId, now, dayStart, m_options, counts, &error) || !Study::next(m_db.connection(), m_deckId, now, dayStart, m_options, m_card, &error))
+    {
         showError(error);
         return;
     }
     updateCounts(counts);
 
-    if (!m_card) {
+    if (!m_card)
+    {
         showFinished(counts);
         return;
     }
@@ -218,7 +243,8 @@ void StudyView::showNext() {
     m_shownTimer.start();
 }
 
-void StudyView::showAnswer() {
+void StudyView::showAnswer()
+{
     if (!m_card || m_answerShown)
         return;
     m_answerShown = true;
@@ -228,7 +254,8 @@ void StudyView::showAnswer() {
 
     // Button labels show when each grade would bring the card back.
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < 4; ++i)
+    {
         const auto result =
             m_preview.review(m_card->memory, static_cast<Fsrs::Grade>(i + 1), now);
         m_gradeButtons[i]->setText(QStringLiteral("%1\n%2").arg(
@@ -238,13 +265,15 @@ void StudyView::showAnswer() {
     m_controls->setCurrentIndex(GradePage);
 }
 
-void StudyView::answer(Fsrs::Grade grade) {
+void StudyView::answer(Fsrs::Grade grade)
+{
     if (!m_card || !m_answerShown)
         return;
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     QString error;
     if (!Study::answer(m_db.connection(), *m_card, grade, m_scheduler, now,
-                       m_shownTimer.elapsed(), m_sessionId, nullptr, &error)) {
+                       m_shownTimer.elapsed(), m_sessionId, nullptr, &error))
+    {
         showError(tr("Could not save the answer: %1").arg(error));
         return;
     }
@@ -252,28 +281,30 @@ void StudyView::answer(Fsrs::Grade grade) {
     showNext();
 }
 
-void StudyView::openCardInfo() {
+void StudyView::openCardInfo()
+{
     if (!m_card)
         return;
     // A separate window here: there is no list for a panel to sit beside.
     auto *info = new CardInfoView(m_db, this);
     info->setWindowFlag(Qt::Window);
     info->setAttribute(Qt::WA_DeleteOnClose);
-    info->setCard(m_card->id);
+    info->setCard(m_card->cardId);
+    info->showPrompt(m_card->promptId);
     info->resize(640, 640);
     info->show();
 }
 
-void StudyView::showFinished(const StudyCounts &counts) {
+void StudyView::showFinished(const StudyCounts &counts)
+{
     QString text = tr("You have finished this deck for now.");
-    if (counts.nextLearningDueMs) {
+    if (counts.nextLearningDueMs)
+    {
         const QDateTime due = QDateTime::fromMSecsSinceEpoch(*counts.nextLearningDueMs);
-        text += QLatin1Char('\n')
-                + tr("More cards in learning are due at %1.")
-                      .arg(QLocale().toString(due.time(), QLocale::ShortFormat));
+        text += QLatin1Char('\n') + tr("More cards in learning are due at %1.")
+                                        .arg(QLocale().toString(due.time(), QLocale::ShortFormat));
         // Come back when the first of them enters the learn-ahead window.
-        const qint64 wait = *counts.nextLearningDueMs - m_options.learnAheadMs
-                            - QDateTime::currentMSecsSinceEpoch();
+        const qint64 wait = *counts.nextLearningDueMs - m_options.learnAheadMs - QDateTime::currentMSecsSinceEpoch();
         m_wakeTimer->start(int(std::clamp<qint64>(wait + 1000, 1000, 24 * 3'600'000)));
     }
     m_infoButton->setEnabled(false);
@@ -282,7 +313,8 @@ void StudyView::showFinished(const StudyCounts &counts) {
     m_controls->setCurrentIndex(NoControlsPage);
 }
 
-void StudyView::showError(const QString &message) {
+void StudyView::showError(const QString &message)
+{
     m_card.reset();
     m_infoButton->setEnabled(false);
     m_message->setText(message);
@@ -290,7 +322,8 @@ void StudyView::showError(const QString &message) {
     m_controls->setCurrentIndex(NoControlsPage);
 }
 
-void StudyView::updateCounts(const StudyCounts &counts) {
+void StudyView::updateCounts(const StudyCounts &counts)
+{
     // New blue, learning red, review green.
     m_counts->setText(
         tr("<span style='color:#1e6fd9'>New %1</span> &nbsp;·&nbsp; "

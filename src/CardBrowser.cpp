@@ -13,15 +13,17 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
-#include <QSortFilterProxyModel>
 #include <QSet>
+#include <QSortFilterProxyModel>
 #include <QSplitter>
 #include <QStackedWidget>
 #include <QTableView>
 #include <QTimer>
 #include <QVBoxLayout>
 
-CardBrowser::CardBrowser(Database &db, QWidget *parent) : QWidget(parent), m_db(db) {
+CardBrowser::CardBrowser(Database &db, QWidget *parent)
+    : QWidget(parent), m_db(db)
+{
     // Toolbar: scope and search.
     m_deckCombo = new QComboBox(this);
     m_deckCombo->setSizeAdjustPolicy(QComboBox::AdjustToContents);
@@ -74,7 +76,8 @@ CardBrowser::CardBrowser(Database &db, QWidget *parent) : QWidget(parent), m_db(
     header->setHighlightSections(false);
     header->setSectionResizeMode(CardTableModel::FrontColumn, QHeaderView::Stretch);
     header->setSectionResizeMode(CardTableModel::BackColumn, QHeaderView::Stretch);
-    for (int column : {CardTableModel::DeckColumn, CardTableModel::StateColumn,
+    for (int column : {CardTableModel::DeckColumn, CardTableModel::PromptsColumn,
+                       CardTableModel::StateColumn,
                        CardTableModel::DueColumn, CardTableModel::CreatedColumn})
         header->setSectionResizeMode(column, QHeaderView::ResizeToContents);
 
@@ -114,30 +117,32 @@ CardBrowser::CardBrowser(Database &db, QWidget *parent) : QWidget(parent), m_db(
     m_searchTimer->setSingleShot(true);
     m_searchTimer->setInterval(200);
     connect(m_search, &QLineEdit::textChanged, m_searchTimer, qOverload<>(&QTimer::start));
-    connect(m_searchTimer, &QTimer::timeout, this, [this] {
+    connect(m_searchTimer, &QTimer::timeout, this, [this]
+            {
         CardFilter next = m_filter;
         next.search = m_search->text();
-        setFilter(next);
-    });
+        setFilter(next); });
 
-    connect(m_deckCombo, &QComboBox::activated, this, [this](int index) {
+    connect(m_deckCombo, &QComboBox::activated, this, [this](int index)
+            {
         CardFilter next = m_filter;
         const QVariant data = m_deckCombo->itemData(index);
         next.deckId = data.isValid() ? std::optional<qint64>(data.toLongLong()) : std::nullopt;
-        setFilter(next);
-    });
+        setFilter(next); });
 
     reload();
 }
 
-void CardBrowser::setFilter(const CardFilter &filter) {
+void CardBrowser::setFilter(const CardFilter &filter)
+{
     const bool changed = filter != m_filter;
     m_filter = filter;
 
     // Reflect the filter in the controls without triggering them again.
     const int comboIndex = m_filter.deckId ? m_deckCombo->findData(*m_filter.deckId) : 0;
     m_deckCombo->setCurrentIndex(comboIndex >= 0 ? comboIndex : 0);
-    if (m_search->text() != m_filter.search) {
+    if (m_search->text() != m_filter.search)
+    {
         const QSignalBlocker blocker(m_search);
         m_search->setText(m_filter.search);
         m_searchTimer->stop();
@@ -148,23 +153,27 @@ void CardBrowser::setFilter(const CardFilter &filter) {
         emit filterChanged(m_filter);
 }
 
-void CardBrowser::reload() {
+void CardBrowser::reload()
+{
     reloadDecks();
     setFilter(m_filter);
 }
 
-void CardBrowser::reloadDecks() {
+void CardBrowser::reloadDecks()
+{
     m_deckCombo->clear();
     m_deckCombo->addItem(tr("All decks")); // no data = no deck filter
 
     QList<DeckSummary> decks;
-    if (Decks::list(m_db.connection(), QDateTime::currentMSecsSinceEpoch(), decks)) {
+    if (Decks::list(m_db.connection(), QDateTime::currentMSecsSinceEpoch(), decks))
+    {
         for (const DeckSummary &deck : decks)
             m_deckCombo->addItem(deck.name, deck.id);
     }
 }
 
-void CardBrowser::reloadCards() {
+void CardBrowser::reloadCards()
+{
     // Keep the selection across the reload, for the cards still listed.
     const QList<qint64> selected = selectedCardIds();
 
@@ -179,9 +188,12 @@ void CardBrowser::reloadCards() {
     const int count = m_model->rowCount();
     m_countLabel->setText(count == 1 ? tr("1 card") : tr("%1 cards").arg(count));
 
-    if (!ok) {
+    if (!ok)
+    {
         m_emptyLabel->setText(tr("Could not load cards: %1").arg(error));
-    } else if (count == 0) {
+    }
+    else if (count == 0)
+    {
         m_emptyLabel->setText(!m_filter.search.trimmed().isEmpty()
                                   ? tr("No cards match “%1”.").arg(m_filter.search.trimmed())
                               : m_filter.deckId ? tr("This deck has no cards yet.")
@@ -194,23 +206,26 @@ void CardBrowser::reloadCards() {
     updateTitle();
 }
 
-void CardBrowser::updateTitle() {
+void CardBrowser::updateTitle()
+{
     const QString scope = m_filter.deckId ? m_deckCombo->currentText() : tr("All decks");
     setWindowTitle(tr("Cards: %1").arg(scope));
 }
 
-void CardBrowser::openAddCard() {
+void CardBrowser::openAddCard()
+{
     // Non-modal, so the list stays usable and shows each card as it is added.
     auto *dialog = new AddCardDialog(m_db, m_filter.deckId, this);
     dialog->setAttribute(Qt::WA_DeleteOnClose);
-    connect(dialog, &AddCardDialog::cardAdded, this, [this] {
+    connect(dialog, &AddCardDialog::cardAdded, this, [this]
+            {
         reloadCards();
-        emit cardsChanged();
-    });
+        emit cardsChanged(); });
     dialog->show();
 }
 
-void CardBrowser::openEditCard(const QModelIndex &index) {
+void CardBrowser::openEditCard(const QModelIndex &index)
+{
     if (!index.isValid())
         return;
     const CardRow &card = m_model->card(m_proxy->mapToSource(index).row());
@@ -218,27 +233,31 @@ void CardBrowser::openEditCard(const QModelIndex &index) {
     // change underneath it.
     auto *dialog = new AddCardDialog(m_db, card, this);
     dialog->setAttribute(Qt::WA_DeleteOnClose);
-    connect(dialog, &AddCardDialog::cardEdited, this, [this] {
+    connect(dialog, &AddCardDialog::cardEdited, this, [this]
+            {
         reloadCards();
-        emit cardsChanged();
-    });
+        emit cardsChanged(); });
     dialog->open();
 }
 
-QList<qint64> CardBrowser::selectedCardIds() const {
+QList<qint64> CardBrowser::selectedCardIds() const
+{
     QList<qint64> ids;
     for (const QModelIndex &index : m_table->selectionModel()->selectedRows())
         ids << index.data(CardTableModel::CardIdRole).toLongLong();
     return ids;
 }
 
-void CardBrowser::selectCards(const QList<qint64> &ids) {
+void CardBrowser::selectCards(const QList<qint64> &ids)
+{
     const QSet<qint64> wanted(ids.cbegin(), ids.cend());
     QItemSelection selection;
     QModelIndex first;
-    for (int row = 0; row < m_proxy->rowCount(); ++row) {
+    for (int row = 0; row < m_proxy->rowCount(); ++row)
+    {
         const QModelIndex index = m_proxy->index(row, 0);
-        if (wanted.contains(index.data(CardTableModel::CardIdRole).toLongLong())) {
+        if (wanted.contains(index.data(CardTableModel::CardIdRole).toLongLong()))
+        {
             selection.select(index, index);
             if (!first.isValid())
                 first = index;
@@ -250,7 +269,8 @@ void CardBrowser::selectCards(const QList<qint64> &ids) {
         m_table->selectionModel()->setCurrentIndex(first, QItemSelectionModel::NoUpdate);
 }
 
-void CardBrowser::updateInfoPanel() {
+void CardBrowser::updateInfoPanel()
+{
     if (!m_info->isVisibleTo(this))
         return; // hidden: nothing to keep up to date
     const QList<qint64> ids = selectedCardIds();

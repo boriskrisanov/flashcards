@@ -6,8 +6,9 @@
 // User preferences, stored in <config>/flashcards/settings.ini (on Linux,
 // ~/.config/flashcards/settings.ini). Separate from the database: these
 // belong to this computer, not to the collection.
-class AppSettings {
-public:
+class AppSettings
+{
+  public:
     AppSettings();
 
     // Interface scale on top of the system's display scaling: 1.0 = 100 %.
@@ -15,14 +16,19 @@ public:
     double uiScale() const;
     void setUiScale(double scale);
 
+    // Whether new cards are also asked back to front.
+    bool addReversePrompt() const;
+    void setAddReversePrompt(bool reverse);
+
     static constexpr double MinUiScale = 0.5;
     static constexpr double MaxUiScale = 3.0;
 
-private:
+  private:
     QSettings m_settings;
 };
 
-namespace UiScale {
+namespace UiScale
+{
 
 // The value to give QT_SCALE_FACTOR: the user's own QT_SCALE_FACTOR (if any,
 // e.g. from their environment) multiplied by `scale`. Empty if nothing needs

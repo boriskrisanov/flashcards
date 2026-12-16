@@ -5,34 +5,42 @@
 
 #include <limits>
 
-class TestSettings : public QObject {
+class TestSettings : public QObject
+{
     Q_OBJECT
 
-private:
+  private:
     QTemporaryDir m_dir;
 
-private slots:
-    void initTestCase() {
+  private slots:
+    void initTestCase()
+    {
         // Keep the user's real settings out of it.
         QVERIFY(m_dir.isValid());
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, m_dir.path());
     }
 
-    void init() {
+    void init()
+    {
         QSettings(QSettings::IniFormat, QSettings::UserScope, QStringLiteral("flashcards"),
                   QStringLiteral("settings"))
             .clear();
     }
 
-    void defaultScaleIsOne() { QCOMPARE(AppSettings().uiScale(), 1.0); }
+    void defaultScaleIsOne()
+    {
+        QCOMPARE(AppSettings().uiScale(), 1.0);
+    }
 
-    void scaleIsSaved() {
+    void scaleIsSaved()
+    {
         AppSettings().setUiScale(1.25);
         QCOMPARE(AppSettings().uiScale(), 1.25);
         QVERIFY(QFile::exists(m_dir.filePath(QStringLiteral("flashcards/settings.ini"))));
     }
 
-    void scaleIsClamped() {
+    void scaleIsClamped()
+    {
         AppSettings().setUiScale(10.0);
         QCOMPARE(AppSettings().uiScale(), AppSettings::MaxUiScale);
         AppSettings().setUiScale(0.1);
@@ -41,7 +49,8 @@ private slots:
         QCOMPARE(AppSettings().uiScale(), 1.0);
     }
 
-    void invalidStoredValueIsIgnored() {
+    void invalidStoredValueIsIgnored()
+    {
         QSettings raw(QSettings::IniFormat, QSettings::UserScope, QStringLiteral("flashcards"),
                       QStringLiteral("settings"));
         raw.setValue(QStringLiteral("appearance/uiScale"), QStringLiteral("big"));
@@ -53,7 +62,8 @@ private slots:
         QCOMPARE(AppSettings().uiScale(), AppSettings::MaxUiScale);
     }
 
-    void environmentValue_data() {
+    void environmentValue_data()
+    {
         QTest::addColumn<QByteArray>("existing");
         QTest::addColumn<double>("scale");
         QTest::addColumn<QByteArray>("expected");
@@ -65,7 +75,8 @@ private slots:
         QTest::newRow("no float noise") << QByteArray() << 1.1 << QByteArray("1.1");
     }
 
-    void environmentValue() {
+    void environmentValue()
+    {
         QFETCH(QByteArray, existing);
         QFETCH(double, scale);
         QFETCH(QByteArray, expected);

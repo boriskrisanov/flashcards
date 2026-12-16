@@ -8,19 +8,20 @@ class QPushButton;
 
 // The settings page of the main window. Changes are saved as soon as they
 // are made; there is no OK or Cancel.
-class SettingsView : public QWidget {
+class SettingsView : public QWidget
+{
     Q_OBJECT
 
-public:
+  public:
     explicit SettingsView(QWidget *parent = nullptr);
 
-signals:
+  signals:
     // The user asked to go back to the deck list.
     void closeRequested();
     // The user asked to restart the app to apply a change.
     void restartRequested();
 
-private:
+  private:
     void scaleChosen(int index);
     void updateRestartNotice();
 

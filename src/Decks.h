@@ -8,17 +8,19 @@
 
 class QSqlDatabase;
 
-struct DeckSummary {
+struct DeckSummary
+{
     qint64 id = 0;
     QString name;
-    int newCount = 0;   // cards never studied (state = new)
-    int dueCount = 0;   // studied cards whose due time has passed
+    int newCount = 0;   // prompts never studied (state = new)
+    int dueCount = 0;   // studied prompts whose due time has passed
     int totalCount = 0; // all cards in the deck
 };
 
 // Deck queries. Functions return false / std::nullopt on failure and, if
 // `error` is given, store a description there.
-namespace Decks {
+namespace Decks
+{
 
 inline constexpr const char *DefaultDeckName = "Default";
 
