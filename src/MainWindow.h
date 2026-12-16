@@ -4,6 +4,7 @@
 #include <QPointer>
 
 class CardBrowser;
+class SettingsView;
 class StudyView;
 class Database;
 class QStackedWidget;
@@ -22,17 +23,22 @@ signals:
     // Emitted by the inline buttons in the deck list.
     void studyRequested(qint64 deckId);
     void browseRequested(qint64 deckId);
+    // The user asked to restart the app, to apply a setting.
+    void restartRequested();
 
 private:
     QWidget *createDeckActions(qint64 deckId);
     void showCards(qint64 deckId);
     void showStudy(qint64 deckId);
     void showDecks();
+    void showSettings();
     QString deckName(qint64 deckId) const;
 
     Database &m_db;
-    QStackedWidget *m_pages = nullptr; // deck list, or studying
+    QStackedWidget *m_pages = nullptr; // deck list, studying, or settings
+    QWidget *m_deckPage = nullptr;
     QTreeWidget *m_deckList = nullptr;
     StudyView *m_studyView = nullptr;
+    SettingsView *m_settingsView = nullptr;
     QPointer<CardBrowser> m_cardBrowser; // a separate window, created on first use
 };

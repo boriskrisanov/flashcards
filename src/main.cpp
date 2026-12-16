@@ -1,3 +1,4 @@
+#include "AppSettings.h"
 #include "Database.h"
 #include "Decks.h"
 #include "MainWindow.h"
@@ -7,6 +8,9 @@
 #include <QMessageBox>
 
 int main(int argc, char *argv[]) {
+    // The interface scale can only be set before the application exists.
+    UiScale::applyBeforeApplication();
+
     QApplication app(argc, argv);
     QApplication::setApplicationName(QStringLiteral("flashcards"));
 
@@ -23,7 +27,21 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
+    bool restart = false;
     MainWindow window(db);
+    QObject::connect(&window, &MainWindow::restartRequested, &app, [&] {
+        restart = true;
+        QApplication::closeAllWindows();
+        QApplication::quit();
+    });
     window.show();
-    return app.exec();
+    const int status = app.exec();
+
+    // Restart once this copy has let go of the database.
+    if (restart) {
+        db.close();
+        if (!UiScale::restart(QApplication::arguments().mid(1)))
+            qWarning("Could not restart the app");
+    }
+    return status;
 }

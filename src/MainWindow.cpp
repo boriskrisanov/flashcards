@@ -3,15 +3,18 @@
 #include "CardBrowser.h"
 #include "Database.h"
 #include "Decks.h"
+#include "SettingsView.h"
 #include "StudyView.h"
 
 #include <QDateTime>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QPushButton>
+#include <QShortcut>
 #include <QStackedWidget>
 #include <QStatusBar>
 #include <QTreeWidget>
+#include <QVBoxLayout>
 
 namespace {
 
@@ -37,7 +40,27 @@ MainWindow::MainWindow(Database &db, QWidget *parent) : QMainWindow(parent), m_d
     }
     header->setSectionResizeMode(ActionsColumn, QHeaderView::ResizeToContents);
 
-    // Studying takes over the window; Back (or Esc) returns to the deck list.
+    // Deck page: a bar with Settings above the list.
+    auto *settingsButton = new QPushButton(tr("Settings"));
+    settingsButton->setToolTip(tr("Settings (Ctrl+,)"));
+    settingsButton->setFlat(true);
+    settingsButton->setFocusPolicy(Qt::NoFocus);
+    connect(settingsButton, &QPushButton::clicked, this, &MainWindow::showSettings);
+
+    auto *bar = new QHBoxLayout;
+    bar->addStretch();
+    bar->addWidget(settingsButton);
+
+    m_deckPage = new QWidget(this);
+    auto *deckLayout = new QVBoxLayout(m_deckPage);
+    deckLayout->setContentsMargins(0, 0, 0, 0);
+    deckLayout->addLayout(bar);
+    deckLayout->addWidget(m_deckList, 1);
+    // On the deck page only: the shortcut is inactive while the page is hidden.
+    connect(new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_Comma), m_deckPage),
+            &QShortcut::activated, this, &MainWindow::showSettings);
+
+    // Studying and settings take over the window; Back (or Esc) returns to the deck list.
     m_studyView = new StudyView(m_db, this);
     connect(m_studyView, &StudyView::closeRequested, this, &MainWindow::showDecks);
     connect(m_studyView, &StudyView::reviewed, this, [this] {
@@ -46,9 +69,14 @@ MainWindow::MainWindow(Database &db, QWidget *parent) : QMainWindow(parent), m_d
             m_cardBrowser->reload(); // states and due dates have changed
     });
 
+    m_settingsView = new SettingsView(this);
+    connect(m_settingsView, &SettingsView::closeRequested, this, &MainWindow::showDecks);
+    connect(m_settingsView, &SettingsView::restartRequested, this, &MainWindow::restartRequested);
+
     m_pages = new QStackedWidget(this);
-    m_pages->addWidget(m_deckList);
+    m_pages->addWidget(m_deckPage);
     m_pages->addWidget(m_studyView);
+    m_pages->addWidget(m_settingsView);
     setCentralWidget(m_pages);
     setWindowTitle(tr("Flashcards"));
     resize(720, 540);
@@ -84,9 +112,14 @@ void MainWindow::showStudy(qint64 deckId) {
 
 void MainWindow::showDecks() {
     m_studyView->stop();
-    m_pages->setCurrentWidget(m_deckList);
+    m_pages->setCurrentWidget(m_deckPage);
     setWindowTitle(tr("Flashcards"));
     m_deckList->setFocus();
+}
+
+void MainWindow::showSettings() {
+    m_pages->setCurrentWidget(m_settingsView);
+    setWindowTitle(tr("Settings"));
 }
 
 QString MainWindow::deckName(qint64 deckId) const {
