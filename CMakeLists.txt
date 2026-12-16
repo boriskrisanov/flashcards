@@ -18,6 +18,8 @@ add_library(flashcards_core STATIC
     src/Cards.h
     src/CardTableModel.cpp
     src/CardTableModel.h
+    src/Fsrs.cpp
+    src/Fsrs.h
 )
 target_include_directories(flashcards_core PUBLIC src)
 target_link_libraries(flashcards_core PUBLIC Qt6::Sql)
@@ -47,4 +49,8 @@ if(BUILD_TESTING)
     qt_add_executable(tst_cards tests/tst_cards.cpp)
     target_link_libraries(tst_cards PRIVATE flashcards_core Qt6::Test)
     add_test(NAME tst_cards COMMAND tst_cards)
+
+    qt_add_executable(tst_fsrs tests/tst_fsrs.cpp)
+    target_link_libraries(tst_fsrs PRIVATE flashcards_core Qt6::Test)
+    add_test(NAME tst_fsrs COMMAND tst_fsrs)
 endif()
