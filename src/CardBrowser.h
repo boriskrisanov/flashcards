@@ -1,0 +1,51 @@
+#pragma once
+
+#include "Cards.h"
+
+#include <QWidget>
+
+class CardTableModel;
+class Database;
+class QComboBox;
+class QLabel;
+class QLineEdit;
+class QSortFilterProxyModel;
+class QStackedWidget;
+class QTableView;
+class QTimer;
+
+// A searchable list of cards, scoped by a CardFilter. The same component
+// serves "cards in this deck" and "all cards"; callers just set the filter.
+class CardBrowser : public QWidget {
+    Q_OBJECT
+
+public:
+    explicit CardBrowser(Database &db, QWidget *parent = nullptr);
+
+    CardFilter filter() const { return m_filter; }
+    void setFilter(const CardFilter &filter);
+
+    // Re-reads decks and cards from the database, keeping the filter.
+    void reload();
+
+signals:
+    void filterChanged(const CardFilter &filter);
+
+private:
+    void reloadDecks();
+    void reloadCards();
+    void updateTitle();
+
+    Database &m_db;
+    CardFilter m_filter;
+
+    QComboBox *m_deckCombo = nullptr;
+    QLineEdit *m_search = nullptr;
+    QTimer *m_searchTimer = nullptr;
+    QStackedWidget *m_stack = nullptr;
+    QTableView *m_table = nullptr;
+    QLabel *m_emptyLabel = nullptr;
+    QLabel *m_countLabel = nullptr;
+    CardTableModel *m_model = nullptr;
+    QSortFilterProxyModel *m_proxy = nullptr;
+};

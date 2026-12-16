@@ -1,23 +1,26 @@
 #include "MainWindow.h"
 
+#include "CardBrowser.h"
 #include "Database.h"
 #include "Decks.h"
 
 #include <QDateTime>
+#include <QHBoxLayout>
 #include <QHeaderView>
+#include <QPushButton>
 #include <QStatusBar>
 #include <QTreeWidget>
 
 namespace {
 
-enum Column { NameColumn, NewColumn, DueColumn, TotalColumn, ColumnCount };
+enum Column { NameColumn, NewColumn, DueColumn, TotalColumn, ActionsColumn, ColumnCount };
 
 } // namespace
 
 MainWindow::MainWindow(Database &db, QWidget *parent) : QMainWindow(parent), m_db(db) {
     m_deckList = new QTreeWidget(this);
     m_deckList->setColumnCount(ColumnCount);
-    m_deckList->setHeaderLabels({tr("Deck"), tr("New"), tr("Due"), tr("Total")});
+    m_deckList->setHeaderLabels({tr("Deck"), tr("New"), tr("Due"), tr("Total"), QString()});
     m_deckList->setRootIsDecorated(false); // no sub-decks yet
     m_deckList->setUniformRowHeights(true);
     m_deckList->setAlternatingRowColors(true);
@@ -30,12 +33,31 @@ MainWindow::MainWindow(Database &db, QWidget *parent) : QMainWindow(parent), m_d
         header->setSectionResizeMode(column, QHeaderView::ResizeToContents);
         m_deckList->headerItem()->setTextAlignment(column, Qt::AlignRight | Qt::AlignVCenter);
     }
+    header->setSectionResizeMode(ActionsColumn, QHeaderView::ResizeToContents);
 
     setCentralWidget(m_deckList);
     setWindowTitle(tr("Flashcards"));
     resize(640, 420);
 
+    connect(this, &MainWindow::browseRequested, this, &MainWindow::showCards);
+
     refreshDecks();
+}
+
+void MainWindow::showCards(qint64 deckId) {
+    // One card window, reused: opening another deck's cards retargets it.
+    if (!m_cardBrowser) {
+        // A separate window, owned by this one so it closes with the app.
+        m_cardBrowser = new CardBrowser(m_db, this);
+        m_cardBrowser->setWindowFlag(Qt::Window);
+        m_cardBrowser->resize(800, 500);
+    } else {
+        m_cardBrowser->reload(); // decks may have been added or renamed
+    }
+    m_cardBrowser->setFilter(CardFilter{.deckId = deckId});
+    m_cardBrowser->show();
+    m_cardBrowser->raise();
+    m_cardBrowser->activateWindow();
 }
 
 void MainWindow::refreshDecks() {
@@ -56,9 +78,32 @@ void MainWindow::refreshDecks() {
         item->setText(TotalColumn, QString::number(deck.totalCount));
         for (int column : {NewColumn, DueColumn, TotalColumn})
             item->setTextAlignment(column, Qt::AlignRight | Qt::AlignVCenter);
+        m_deckList->setItemWidget(item, ActionsColumn, createDeckActions(deck.id));
     }
     if (m_deckList->topLevelItemCount() > 0)
         m_deckList->setCurrentItem(m_deckList->topLevelItem(0));
 
     statusBar()->showMessage(decks.size() == 1 ? tr("1 deck") : tr("%1 decks").arg(decks.size()));
+}
+
+QWidget *MainWindow::createDeckActions(qint64 deckId) {
+    auto *container = new QWidget;
+    auto *layout = new QHBoxLayout(container);
+    layout->setContentsMargins(4, 2, 4, 2);
+    layout->setSpacing(4);
+
+    auto *study = new QPushButton(tr("Study"), container);
+    study->setToolTip(tr("Study this deck"));
+    connect(study, &QPushButton::clicked, this, [this, deckId] { emit studyRequested(deckId); });
+
+    auto *browse = new QPushButton(tr("Cards"), container);
+    browse->setToolTip(tr("View the cards in this deck"));
+    connect(browse, &QPushButton::clicked, this, [this, deckId] { emit browseRequested(deckId); });
+
+    // Keep keyboard focus on the list rather than tabbing through every row's buttons.
+    for (QPushButton *button : {study, browse}) {
+        button->setFocusPolicy(Qt::NoFocus);
+        layout->addWidget(button);
+    }
+    return container;
 }
