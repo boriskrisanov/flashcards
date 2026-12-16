@@ -32,6 +32,8 @@ private:
     void showStudy(qint64 deckId);
     void showDecks();
     void showSettings();
+    // Asks for a name and adds a deck.
+    void createDeck();
     QString deckName(qint64 deckId) const;
 
     Database &m_db;

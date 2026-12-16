@@ -9,6 +9,8 @@
 #include <QDateTime>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QInputDialog>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QShortcut>
 #include <QStackedWidget>
@@ -40,7 +42,13 @@ MainWindow::MainWindow(Database &db, QWidget *parent) : QMainWindow(parent), m_d
     }
     header->setSectionResizeMode(ActionsColumn, QHeaderView::ResizeToContents);
 
-    // Deck page: a bar with Settings above the list.
+    // Deck page: a bar with New Deck and Settings above the list.
+    auto *newDeckButton = new QPushButton(tr("New Deck"));
+    newDeckButton->setToolTip(tr("Create a deck (Ctrl+N)"));
+    newDeckButton->setFlat(true);
+    newDeckButton->setFocusPolicy(Qt::NoFocus);
+    connect(newDeckButton, &QPushButton::clicked, this, &MainWindow::createDeck);
+
     auto *settingsButton = new QPushButton(tr("Settings"));
     settingsButton->setToolTip(tr("Settings (Ctrl+,)"));
     settingsButton->setFlat(true);
@@ -48,6 +56,7 @@ MainWindow::MainWindow(Database &db, QWidget *parent) : QMainWindow(parent), m_d
     connect(settingsButton, &QPushButton::clicked, this, &MainWindow::showSettings);
 
     auto *bar = new QHBoxLayout;
+    bar->addWidget(newDeckButton);
     bar->addStretch();
     bar->addWidget(settingsButton);
 
@@ -59,6 +68,8 @@ MainWindow::MainWindow(Database &db, QWidget *parent) : QMainWindow(parent), m_d
     // On the deck page only: the shortcut is inactive while the page is hidden.
     connect(new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_Comma), m_deckPage),
             &QShortcut::activated, this, &MainWindow::showSettings);
+    connect(new QShortcut(QKeySequence::New, m_deckPage), &QShortcut::activated, this,
+            &MainWindow::createDeck);
 
     // Studying and settings take over the window; Back (or Esc) returns to the deck list.
     m_studyView = new StudyView(m_db, this);
@@ -120,6 +131,42 @@ void MainWindow::showDecks() {
 void MainWindow::showSettings() {
     m_pages->setCurrentWidget(m_settingsView);
     setWindowTitle(tr("Settings"));
+}
+
+void MainWindow::createDeck() {
+    QString name;
+    for (;;) {
+        bool ok = false;
+        name = QInputDialog::getText(this, tr("New Deck"), tr("Name:"), QLineEdit::Normal, name, &ok)
+                   .trimmed();
+        if (!ok)
+            return;
+        if (name.isEmpty())
+            continue;
+
+        bool taken = false;
+        for (int i = 0; i < m_deckList->topLevelItemCount() && !taken; ++i)
+            taken = m_deckList->topLevelItem(i)->text(NameColumn).compare(name, Qt::CaseInsensitive) == 0;
+        if (!taken)
+            break;
+        QMessageBox::warning(this, tr("New Deck"), tr("A deck named \"%1\" already exists.").arg(name));
+    }
+
+    QString error;
+    const std::optional<qint64> id =
+        Decks::create(m_db.connection(), name, QDateTime::currentMSecsSinceEpoch(), &error);
+    if (!id) {
+        QMessageBox::warning(this, tr("New Deck"), tr("Could not create the deck: %1").arg(error));
+        return;
+    }
+    refreshDecks();
+    for (int i = 0; i < m_deckList->topLevelItemCount(); ++i) {
+        QTreeWidgetItem *item = m_deckList->topLevelItem(i);
+        if (item->data(NameColumn, Qt::UserRole).toLongLong() == *id)
+            m_deckList->setCurrentItem(item);
+    }
+    if (m_cardBrowser)
+        m_cardBrowser->reload(); // its deck choices are now out of date
 }
 
 QString MainWindow::deckName(qint64 deckId) const {
