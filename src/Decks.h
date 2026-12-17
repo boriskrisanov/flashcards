@@ -33,6 +33,14 @@ bool list(const QSqlDatabase &db, qint64 nowMs, QList<DeckSummary> &out,
 std::optional<qint64> create(const QSqlDatabase &db, const QString &name, qint64 nowMs,
                              QString *error = nullptr);
 
+// Deletes a deck. Its cards, with their prompts and review history, are
+// deleted too, unless `moveCardsTo` names another deck, in which case they
+// are moved there first. Only cards in this deck are ever touched. Runs in
+// one transaction. Returns false on failure, including when no deck has this
+// id or `moveCardsTo` is the deck itself.
+bool remove(const QSqlDatabase &db, qint64 deckId, std::optional<qint64> moveCardsTo,
+            QString *error = nullptr);
+
 // Adds the "Default" deck if there are no decks at all. Safe to call on
 // every start-up.
 bool seedIfEmpty(const QSqlDatabase &db, qint64 nowMs, QString *error = nullptr);

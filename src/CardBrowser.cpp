@@ -135,11 +135,13 @@ CardBrowser::CardBrowser(Database &db, QWidget *parent)
 
 void CardBrowser::setFilter(const CardFilter &filter)
 {
-    const bool changed = filter != m_filter;
+    const CardFilter previous = m_filter;
     m_filter = filter;
 
     // Reflect the filter in the controls without triggering them again.
     const int comboIndex = m_filter.deckId ? m_deckCombo->findData(*m_filter.deckId) : 0;
+    if (comboIndex < 0)
+        m_filter.deckId.reset(); // the deck is gone (deleted): show all decks
     m_deckCombo->setCurrentIndex(comboIndex >= 0 ? comboIndex : 0);
     if (m_search->text() != m_filter.search)
     {
@@ -149,7 +151,7 @@ void CardBrowser::setFilter(const CardFilter &filter)
     }
 
     reloadCards();
-    if (changed)
+    if (m_filter != previous)
         emit filterChanged(m_filter);
 }
 

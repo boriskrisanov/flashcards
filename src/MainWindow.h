@@ -35,6 +35,8 @@ class MainWindow : public QMainWindow
     void showSettings();
     // Asks for a name and adds a deck.
     void createDeck();
+    // Asks for confirmation, and what to do with the deck's cards, then deletes it.
+    void deleteDeck(qint64 deckId);
     QString deckName(qint64 deckId) const;
 
     Database &m_db;
